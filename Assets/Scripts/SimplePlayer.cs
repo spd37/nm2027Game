@@ -1,0 +1,59 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// Κίνηση με WASD / βελάκια, Shift = τρέξιμο (ξοδεύει stamina, και κάνει θόρυβο).
+[RequireComponent(typeof(CharacterController))]
+public class SimplePlayer : MonoBehaviour
+{
+    public float WalkSpeed = 6f;
+    public float RunSpeed = 10f;
+    public float MaxHealth = 100f;
+    public float MaxStamina = 100f;
+
+    public float Health { get; private set; }
+    public float Stamina { get; private set; }
+    public bool IsRunning { get; private set; }
+
+    CharacterController _cc;
+    float _vy;
+
+    void Awake()
+    {
+        _cc = GetComponent<CharacterController>();
+        Health = MaxHealth;
+        Stamina = MaxStamina;
+    }
+
+    void Update()
+    {
+        var kb = Keyboard.current;
+        if (kb == null) return;
+
+        float x = 0f, z = 0f;
+        if (kb.wKey.isPressed || kb.upArrowKey.isPressed) z += 1f;
+        if (kb.sKey.isPressed || kb.downArrowKey.isPressed) z -= 1f;
+        if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) x += 1f;
+        if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) x -= 1f;
+
+        Vector3 dir = new Vector3(x, 0f, z).normalized;
+        bool moving = dir.sqrMagnitude > 0.01f;
+
+        IsRunning = moving && kb.leftShiftKey.isPressed && Stamina > 0f;
+        if (IsRunning) Stamina = Mathf.Max(0f, Stamina - 35f * Time.deltaTime);
+        else Stamina = Mathf.Min(MaxStamina, Stamina + 20f * Time.deltaTime);
+
+        _vy = _cc.isGrounded ? -1f : _vy - 20f * Time.deltaTime;
+
+        Vector3 move = dir * (IsRunning ? RunSpeed : WalkSpeed);
+        move.y = _vy;
+        _cc.Move(move * Time.deltaTime);
+
+        if (moving)
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 15f * Time.deltaTime);
+    }
+
+    public void Damage(float amount)
+    {
+        Health = Mathf.Max(0f, Health - amount);
+    }
+}

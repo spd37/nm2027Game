@@ -1,0 +1,229 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// Βάλε αυτό το script σε ένα άδειο GameObject σε κάθε σκηνή Level1, Level2, Level3.
+/// Το επίπεδο καθορίζεται από το όνομα της σκηνής ("Level1", "Level2", "Level3").
+/// Χτίζει αρένα, παίκτη, φρουρούς, κάμερα και HUD από κώδικα.
+public class LevelController : MonoBehaviour
+{
+    struct Def
+    {
+        public float Time;
+        public float GuardSpeed;
+        public (Vector3 center, Vector3 size)[] Walls;
+        public Vector3[][] Guards;
+    }
+
+    static Vector3 P(float x, float z) { return new Vector3(x, 0f, z); }
+    static (Vector3, Vector3) W(float cx, float cz, float sx, float sz)
+    {
+        return (new Vector3(cx, 1.5f, cz), new Vector3(sx, 3f, sz));
+    }
+
+    static readonly Def[] Defs =
+    {
+        // Level 1
+        new Def {
+            Time = 45f, GuardSpeed = 3f,
+            Walls = new[] { W(-5, 6, 2, 12), W(5, -6, 2, 12) },
+            Guards = new[] { new[] { P(0, -8), P(0, 8) } }
+        },
+        // Level 2
+        new Def {
+            Time = 45f, GuardSpeed = 3.5f,
+            Walls = new[] { W(-10, -6, 2, 12), W(0, 6, 2, 12), W(10, -6, 2, 12) },
+            Guards = new[] { new[] { P(-5, -8), P(-5, 8) }, new[] { P(5, 8), P(5, -8) } }
+        },
+        // Level 3
+        new Def {
+            Time = 40f, GuardSpeed = 4f,
+            Walls = new[] { W(-10, -6, 2, 12), W(0, 6, 2, 12), W(10, -6, 2, 12) },
+            Guards = new[] { new[] { P(-5, -8), P(-5, 8) }, new[] { P(5, 8), P(5, -8) }, new[] { P(15, -8), P(15, 8) } }
+        },
+    };
+
+    static readonly Vector3 StartPos = new Vector3(-17f, 1.1f, 4f);
+    static readonly Vector3 ExitPos = new Vector3(17f, 0f, 4f);
+
+    int _level;
+    float _timeLeft;
+    bool _ended;
+    SimplePlayer _player;
+    Camera _cam;
+
+    Text _timeText, _levelText, _scoreText, _banner;
+    RectTransform _hpFill, _stFill;
+    Transform _hud;
+
+    void Start()
+    {
+        var digits = SceneManager.GetActiveScene().name.Replace("Level", "");
+        if (!int.TryParse(digits, out _level)) _level = 1;
+        _level = Mathf.Clamp(_level, 1, GameManager.LevelCount);
+        GameManager.Instance.CurrentLevel = _level;
+
+        var def = Defs[_level - 1];
+        _timeLeft = def.Time;
+
+        BuildLevel(def);
+        BuildHud();
+    }
+
+    // ---------------------------------------------------------------- build
+    void BuildLevel(Def def)
+    {
+        if (FindAnyObjectByType<Light>() == null)
+        {
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+        }
+
+        _cam = Camera.main;
+        if (_cam == null)
+        {
+            var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+            camGo.tag = "MainCamera";
+            _cam = camGo.GetComponent<Camera>();
+        }
+
+        // Δάπεδο + εξωτερικοί τοίχοι
+        Cube("Floor", null, new Vector3(0, -0.5f, 0), new Vector3(40, 1, 24), new Color(0.25f, 0.27f, 0.3f), true);
+        var wallColor = new Color(0.35f, 0.35f, 0.4f);
+        Cube("Border", null, new Vector3(0, 1.5f, 12.5f), new Vector3(41, 3, 1), wallColor, true);
+        Cube("Border", null, new Vector3(0, 1.5f, -12.5f), new Vector3(41, 3, 1), wallColor, true);
+        Cube("Border", null, new Vector3(20.5f, 1.5f, 0), new Vector3(1, 3, 25), wallColor, true);
+        Cube("Border", null, new Vector3(-20.5f, 1.5f, 0), new Vector3(1, 3, 25), wallColor, true);
+
+        foreach (var w in def.Walls)
+            Cube("Wall", null, w.center, w.size, new Color(0.55f, 0.38f, 0.3f), true);
+
+        // Έξοδος (πράσινη πλάκα)
+        Cube("Exit", null, ExitPos + new Vector3(0, 0.1f, 0), new Vector3(3, 0.2f, 3), new Color(0.2f, 0.9f, 0.3f), false);
+
+        // Παίκτης
+        var p = new GameObject("Player");
+        p.transform.position = StartPos;
+        var cc = p.AddComponent<CharacterController>();
+        cc.height = 2f;
+        cc.radius = 0.5f;
+        _player = p.AddComponent<SimplePlayer>();
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.transform.SetParent(p.transform, false);
+        body.GetComponent<Renderer>().material.color = new Color(0.25f, 0.5f, 1f);
+        Destroy(body.GetComponent<Collider>());
+
+        // Φρουροί
+        int i = 0;
+        foreach (var waypoints in def.Guards)
+        {
+            var g = new GameObject("Guard " + (++i));
+            g.transform.position = waypoints[0];
+            var guard = g.AddComponent<Guard>();
+            guard.Init(waypoints, def.GuardSpeed, _player);
+            Cube("Body", g.transform, new Vector3(0, 1f, 0), new Vector3(1, 2, 1), new Color(0.85f, 0.2f, 0.2f), false);
+            Cube("Nose", g.transform, new Vector3(0, 1.5f, 0.55f), new Vector3(0.4f, 0.4f, 0.6f), Color.yellow, false);
+        }
+    }
+
+    GameObject Cube(string name, Transform parent, Vector3 pos, Vector3 scale, Color color, bool collider)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().material.color = color;
+        if (!collider) Destroy(go.GetComponent<Collider>());
+        return go;
+    }
+
+    void BuildHud()
+    {
+        _hud = UIFactory.CreateCanvas("HUD").transform;
+        var topCenter = new Vector2(0.5f, 1f);
+        var topLeft = new Vector2(0f, 1f);
+        var topRight = new Vector2(1f, 1f);
+        var bottomLeft = new Vector2(0f, 0f);
+
+        _timeText = UIFactory.MakeLabel(_hud, "", 64, topCenter, new Vector2(0, -20));
+        _levelText = UIFactory.MakeLabel(_hud, "", 40, topLeft, new Vector2(30, -20), TextAnchor.MiddleLeft, 700);
+        _scoreText = UIFactory.MakeLabel(_hud, "", 40, topRight, new Vector2(-30, -20), TextAnchor.MiddleRight, 700);
+
+        _hpFill = UIFactory.MakeBar(_hud, bottomLeft, new Vector2(30, 80), new Vector2(420, 36), new Color(0.85f, 0.2f, 0.2f));
+        _stFill = UIFactory.MakeBar(_hud, bottomLeft, new Vector2(30, 30), new Vector2(420, 36), new Color(0.25f, 0.55f, 1f));
+        UIFactory.MakeLabel(_hud, "Health", 30, bottomLeft, new Vector2(460, 80), TextAnchor.MiddleLeft, 300);
+        UIFactory.MakeLabel(_hud, "Stamina", 30, bottomLeft, new Vector2(460, 30), TextAnchor.MiddleLeft, 300);
+
+        _banner = UIFactory.MakeCenterLabel(_hud, "", 80, Vector2.zero);
+    }
+
+    // ---------------------------------------------------------------- loop
+    void Update()
+    {
+        if (_player == null) return;
+
+        _levelText.text = "Level " + _level + " / " + GameManager.LevelCount + "   " + GameManager.Instance.PlayerName;
+        _scoreText.text = "Score: " + GameManager.Instance.TotalScore;
+        _timeText.text = "Time: " + Mathf.CeilToInt(Mathf.Max(0f, _timeLeft));
+        _timeText.color = _timeLeft < 10f ? Color.red : Color.white;
+        UIFactory.SetBar(_hpFill, _player.Health / _player.MaxHealth);
+        UIFactory.SetBar(_stFill, _player.Stamina / _player.MaxStamina);
+
+        if (_ended) return;
+
+        _timeLeft -= Time.deltaTime;
+
+        Vector3 flat = _player.transform.position - ExitPos;
+        flat.y = 0f;
+        if (flat.magnitude < 1.8f) { Win(); return; }
+        if (_player.Health <= 0f) { Lose("CAUGHT!"); return; }
+        if (_timeLeft <= 0f) { Lose("TIME'S UP!"); }
+    }
+
+    void LateUpdate()
+    {
+        if (_player == null || _cam == null) return;
+        _cam.transform.position = _player.transform.position + new Vector3(0f, 16f, -9f);
+        _cam.transform.LookAt(_player.transform.position);
+    }
+
+    // ---------------------------------------------------------------- end states
+    void Win()
+    {
+        _ended = true;
+        _player.enabled = false;
+        int levelScore = 100 + Mathf.RoundToInt(_timeLeft * 10f) + Mathf.RoundToInt(_player.Health);
+        GameManager.Instance.TotalScore += levelScore;
+
+        if (_level >= GameManager.LevelCount) ShowEnd("YOU WIN!");
+        else StartCoroutine(NextLevelRoutine(levelScore));
+    }
+
+    IEnumerator NextLevelRoutine(int levelScore)
+    {
+        _banner.text = "Level complete!  +" + levelScore;
+        yield return new WaitForSeconds(2f);
+        GameManager.Instance.NextLevel();
+    }
+
+    void Lose(string title)
+    {
+        _ended = true;
+        _player.enabled = false;
+        ShowEnd(title);
+    }
+
+    void ShowEnd(string title)
+    {
+        var gm = GameManager.Instance;
+        HighscoreManager.Add(gm.PlayerName, gm.TotalScore);
+
+        var panel = UIFactory.MakePanel(_hud, new Color(0f, 0f, 0f, 0.85f));
+        UIFactory.MakeCenterLabel(panel, title, 110, new Vector2(0, 170));
+        UIFactory.MakeCenterLabel(panel, gm.PlayerName + "  -  Score: " + gm.TotalScore, 60, new Vector2(0, 30));
+        UIFactory.MakeButton(panel, "Main Menu", new Vector2(0, -130), () => SceneManager.LoadScene("MainMenu"));
+    }
+}
