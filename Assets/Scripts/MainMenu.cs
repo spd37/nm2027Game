@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// Βάλε αυτό το script σε ένα άδειο GameObject στη σκηνή "MainMenu".
 public class MainMenu : MonoBehaviour
 {
-    RectTransform _main, _scores, _settings;
+    RectTransform _main, _scores, _settings, _instructions;
     InputField _nameInput;
     Text _scoreText, _fullscreenLabel;
 
@@ -21,11 +21,19 @@ public class MainMenu : MonoBehaviour
         UIFactory.MakeCenterLabel(_main, "STEALTH DASH", 110, new Vector2(0, 330));
         _nameInput = UIFactory.MakeInput(_main, "Enter your name", new Vector2(0, 170));
         _nameInput.text = GameManager.Instance.PlayerName == "Player" ? "" : GameManager.Instance.PlayerName;
-        UIFactory.MakeButton(_main, "Start Game", new Vector2(0, 50), StartGame);
-        UIFactory.MakeButton(_main, "Difficult", new Vector2(0, -50), () => GameManager.Instance.StartHardMode(_nameInput.text));
-        UIFactory.MakeButton(_main, "Highscores", new Vector2(0, -150), () => { RefreshScores(); Show(_scores); });
-        UIFactory.MakeButton(_main, "Settings", new Vector2(0, -250), () => Show(_settings));
-        UIFactory.MakeButton(_main, "Quit", new Vector2(0, -350), Application.Quit);
+        UIFactory.MakeButton(_main, "Start Game", new Vector2(0, 60), StartGame);
+        UIFactory.MakeButton(_main, "Difficult", new Vector2(0, -30), () => GameManager.Instance.StartHardMode(_nameInput.text));
+        UIFactory.MakeButton(_main, "Instructions", new Vector2(0, -120), () => Show(_instructions));
+        UIFactory.MakeButton(_main, "Highscores", new Vector2(0, -210), () => { RefreshScores(); Show(_scores); });
+        UIFactory.MakeButton(_main, "Settings", new Vector2(0, -300), () => Show(_settings));
+        UIFactory.MakeButton(_main, "Quit", new Vector2(0, -390), Application.Quit);
+
+        // ---------- Instructions ----------
+        _instructions = UIFactory.MakePanel(canvas.transform, bg);
+        UIFactory.MakeCenterLabel(_instructions, "INSTRUCTIONS", 70, new Vector2(0, 450));
+        UIFactory.MakeLabel(_instructions, InstructionsText, 28, new Vector2(0.5f, 0.5f), new Vector2(0, 20),
+                            TextAnchor.MiddleLeft, 1500);
+        UIFactory.MakeButton(_instructions, "Back", new Vector2(0, -450), () => Show(_main));
 
         // ---------- Highscores ----------
         _scores = UIFactory.MakePanel(canvas.transform, bg);
@@ -46,11 +54,30 @@ public class MainMenu : MonoBehaviour
         Show(_main);
     }
 
+    const string InstructionsText =
+        "GOAL\n" +
+        "Reach the green exit before the time runs out.\n\n" +
+        "CONTROLS\n" +
+        "WASD or Arrow keys = move      Shift = run (uses stamina)\n\n" +
+        "DANGER\n" +
+        "Guards have a light cone. If a guard sees you or touches you,\n" +
+        "your health drains. Health 0 or time 0 = GAME OVER.\n\n" +
+        "SCORE\n" +
+        "Each level: 100 + 10 per second left + health left.\n\n" +
+        "START GAME (3 levels)\n" +
+        "Level 1: 1 guard, 45 s     Level 2: 2 guards, 45 s     Level 3: 3 faster guards, 40 s\n\n" +
+        "DIFFICULT (3 levels)\n" +
+        "Guards CHASE you when they see you or hear you.\n" +
+        "The NOISE meter shows how loud you are: standing = silent,\n" +
+        "walking = quiet, running = loud. Break line of sight and stay quiet to lose them.\n" +
+        "Level 1: 1 guard     Level 2: 2 guards     Level 3: 3 guards";
+
     void Show(RectTransform panel)
     {
         _main.gameObject.SetActive(panel == _main);
         _scores.gameObject.SetActive(panel == _scores);
         _settings.gameObject.SetActive(panel == _settings);
+        _instructions.gameObject.SetActive(panel == _instructions);
     }
 
     void StartGame()

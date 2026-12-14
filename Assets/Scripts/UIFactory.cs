@@ -165,6 +165,21 @@ public static class UIFactory
         return slider;
     }
 
+    /// VU meter: σειρά από μικρά τετράγωνα. Επιστρέφει τα Image ώστε να τα χρωματίζουμε.
+    public static Image[] MakeVuMeter(Transform parent, Vector2 anchor, Vector2 pos, int count, Vector2 segSize, float gap)
+    {
+        var segs = new Image[count];
+        float total = count * segSize.x + (count - 1) * gap;
+        for (int i = 0; i < count; i++)
+        {
+            var rt = NewRect("VU " + i, parent);
+            segs[i] = rt.gameObject.AddComponent<Image>();
+            float x = pos.x - total * 0.5f + segSize.x * 0.5f + i * (segSize.x + gap);
+            Place(rt, anchor, new Vector2(x, pos.y), segSize);
+        }
+        return segs;
+    }
+
     /// Μπάρα (health/stamina) φτιαγμένη με πραγματικό Unity Slider (μόνο για ένδειξη, δεν πιάνεται με το ποντίκι).
     /// Επιστρέφει το "γέμισμα" – το αλλάζουμε με SetBar.
     public static RectTransform MakeBar(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color color)

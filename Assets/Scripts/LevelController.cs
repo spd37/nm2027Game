@@ -74,6 +74,7 @@ public class LevelController : MonoBehaviour
 
     Text _timeText, _levelText, _scoreText, _banner;
     RectTransform _hpFill, _stFill;
+    Image[] _vu;   // VU meter θορύβου (μόνο στο Difficult)
     Transform _hud;
 
     void Start()
@@ -120,6 +121,7 @@ public class LevelController : MonoBehaviour
 
         foreach (var w in def.Walls)
             Cube("Wall", null, w.center, w.size, new Color(0.55f, 0.38f, 0.3f), true);
+        Pathfinder.Build(def.Walls, 0.6f);   // για τους φρουρούς που κυνηγάνε
 
         // Έξοδος (πράσινη πλάκα)
         Cube("Exit", null, ExitPos + new Vector3(0, 0.1f, 0), new Vector3(3, 0.2f, 3), new Color(0.2f, 0.9f, 0.3f), false);
@@ -198,6 +200,14 @@ public class LevelController : MonoBehaviour
         UIFactory.MakeLabel(_hud, "Stamina", 30, bottomLeft, new Vector2(460, 30), TextAnchor.MiddleLeft, 300);
 
         _banner = UIFactory.MakeCenterLabel(_hud, "", 80, Vector2.zero);
+
+        // VU meter θορύβου: φαίνεται μόνο στο Difficult, όπου οι φρουροί ακούνε
+        if (GameManager.Instance.HardMode)
+        {
+            var bottomCenter = new Vector2(0.5f, 0f);
+            UIFactory.MakeLabel(_hud, "NOISE", 30, bottomCenter, new Vector2(0, 90));
+            _vu = UIFactory.MakeVuMeter(_hud, bottomCenter, new Vector2(0, 25), 16, new Vector2(34, 50), 6f);
+        }
     }
 
     // ---------------------------------------------------------------- loop
@@ -212,6 +222,7 @@ public class LevelController : MonoBehaviour
         _timeText.color = _timeLeft < 10f ? Color.red : Color.white;
         UIFactory.SetBar(_hpFill, _player.Health / _player.MaxHealth);
         UIFactory.SetBar(_stFill, _player.Stamina / _player.MaxStamina);
+        if (_vu != null) UpdateVu();
 
         if (_ended) return;
 
@@ -222,6 +233,19 @@ public class LevelController : MonoBehaviour
         if (flat.magnitude < 1.8f) { Win(); return; }
         if (_player.Health <= 0f) { Lose("You ran out of health!"); return; }
         if (_timeLeft <= 0f) { Lose("Time's up!"); }
+    }
+
+    void UpdateVu()
+    {
+        int n = _vu.Length;
+        int lit = Mathf.CeilToInt(_player.Noise * n - 0.01f);
+        for (int i = 0; i < n; i++)
+        {
+            Color c = i < n * 0.5f ? new Color(0.2f, 0.9f, 0.3f)        // πράσινο: ησυχία / περπάτημα
+                    : i < n * 0.75f ? new Color(1f, 0.85f, 0.1f)       // κίτρινο
+                    : new Color(1f, 0.15f, 0.1f);                      // κόκκινο: τρέξιμο
+            _vu[i].color = i < lit ? c : new Color(c.r * 0.25f, c.g * 0.25f, c.b * 0.25f, 0.7f);
+        }
     }
 
     void LateUpdate()

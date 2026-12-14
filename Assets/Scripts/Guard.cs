@@ -1,18 +1,20 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Φρουρός: περιπολεί, "βλέπει" (κώνος + ακτίνα) και αν σε ακουμπήσει = Game Over.
-/// Αν ChaseSpeed > 0, μόλις σε δει σε ΚΥΝΗΓΑΕΙ. Αν σε χάσει, γυρνάει στη θέση περιπολίας του.
+/// Φρουρός: περιπολεί, "βλέπει" (κώνος + ακτίνα) και αν σε ακουμπήσει χάνεις health.
+/// Αν ChaseSpeed > 0 (Difficult): μόλις σε δει Ή σε ακούσει, σε ΚΥΝΗΓΑΕΙ.
+/// Η ακοή εξαρτάται από τον θόρυβο που κάνεις (στάση 0, περπάτημα μέτριος, τρέξιμο μέγιστος).
 public class Guard : MonoBehaviour
 {
     public float Speed = 3f;
-    public float ChaseSpeed = 0f;       // 0 = δεν κυνηγάει
+    public float ChaseSpeed = 0f;        // 0 = δεν κυνηγάει (ούτε ακούει)
     public float ViewRange = 9f;
-    public float ViewAngle = 70f;       // συνολική γωνία όρασης (στην περιπολία)
+    public float ViewAngle = 70f;        // συνολική γωνία όρασης (στην περιπολία)
+    public float HearRange = 14f;        // ακτίνα ακοής = θόρυβος (0-1) * HearRange
     public float DamagePerSecond = 20f;
-    public float TouchDistance = 1.3f;  // αν πλησιάσει τόσο κοντά = σε ακούμπησε
-    public float TouchDamagePerSecond = 40f; // health που χάνεις ανά δευτερόλεπτο επαφής
-    public float LoseTrackTime = 2.5f;  // δευτερόλεπτα χωρίς οπτική επαφή και σε χάνει
+    public float TouchDistance = 1.3f;   // αν πλησιάσει τόσο κοντά = σε ακούμπησε
+    public float TouchDamagePerSecond = 40f;
+    public float LoseTrackTime = 2.5f;   // δευτερόλεπτα χωρίς όραση/ακοή και σε χάνει
 
     enum State { Patrol, Chase, Return }
     State _state = State.Patrol;
@@ -20,16 +22,22 @@ public class Guard : MonoBehaviour
     Vector3[] _waypoints;
     SimplePlayer _player;
     Light _light;
-    public CharacterVisual Visual;   // προαιρετικό μοντέλο με animation
+    public CharacterVisual Visual;       // προαιρετικό μοντέλο με animation
     Vector3 _prevPos;
     int _target;
     bool _wasAlert;
+    float _alertCooldown;
     Vector3 _lastSeen;
     float _lostTimer;
     readonly Stack<Vector3> _trail = new Stack<Vector3>();
+    List<Vector3> _path = new List<Vector3>();
+    int _pathIndex;
+    float _repathTimer;
 
     public bool SeesPlayer { get; private set; }
+    public bool HearsPlayer { get; private set; }
     public bool TouchedPlayer { get; private set; }
+
     /// Καλείται όταν τελειώνει το παιχνίδι: ο φρουρός σταματά (ούτε ήχος, ούτε ζημιά).
     public void Freeze()
     {
@@ -65,25 +73,41 @@ public class Guard : MonoBehaviour
         if (_waypoints == null || _player == null) return;
 
         bool sees = CanSeePlayer();
+        bool hears = CanHearPlayer();
 
         switch (_state)
         {
             case State.Patrol:
                 PatrolStep();
-                if (sees && ChaseSpeed > 0f) StartChase();
+                if ((sees || hears) && ChaseSpeed > 0f) StartChase();
                 break;
             case State.Chase:
-                ChaseStep(sees);
+                ChaseStep(sees, hears);
                 break;
             case State.Return:
                 ReturnStep();
-                if (sees) { _state = State.Chase; _lostTimer = 0f; SetLight(true); }
+                if (sees || hears)
+                {
+                    _state = State.Chase;
+                    _lostTimer = 0f;
+                    _path.Clear();
+                    SetLight(true);
+                }
                 break;
         }
 
         SeesPlayer = sees;
-        if (SeesPlayer && !_wasAlert) Sfx.Alert();   // ήχος μόλις σε εντοπίσει
-        _wasAlert = SeesPlayer;
+        HearsPlayer = hears;
+
+        // Ήχος εντοπισμού (με μικρή καθυστέρηση, ώστε να μη μπιπάρει συνέχεια)
+        _alertCooldown -= Time.deltaTime;
+        bool alerted = sees || hears;
+        if (alerted && !_wasAlert && _alertCooldown <= 0f)
+        {
+            Sfx.Alert();
+            _alertCooldown = 1.5f;
+        }
+        _wasAlert = alerted;
 
         if (SeesPlayer)
             _player.Damage(DamagePerSecond * (ChaseSpeed > 0f ? 0.4f : 1f) * Time.deltaTime);
@@ -103,7 +127,7 @@ public class Guard : MonoBehaviour
         _prevPos = transform.position;
     }
 
-    // ------------------------------------------------------------ όραση
+    // ------------------------------------------------------------ αισθήσεις
     bool CanSeePlayer()
     {
         Vector3 eye = transform.position + Vector3.up * 1.1f;
@@ -119,6 +143,17 @@ public class Guard : MonoBehaviour
         if (Physics.Raycast(eye, toPlayer.normalized, out RaycastHit hit, range))
             return hit.collider.GetComponent<SimplePlayer>() != null;
         return false;
+    }
+
+    bool CanHearPlayer()
+    {
+        if (ChaseSpeed <= 0f) return false;          // η ακοή υπάρχει μόνο στο Difficult
+        float noise = _player.Noise;
+        if (noise < 0.05f) return false;
+
+        Vector3 d = _player.transform.position - transform.position;
+        d.y = 0f;
+        return d.magnitude <= noise * HearRange;     // ακούει και μέσα από τοίχους
     }
 
     void SetLight(bool chasing)
@@ -145,16 +180,29 @@ public class Guard : MonoBehaviour
         _trail.Push(transform.position);
         _lastSeen = _player.transform.position;
         _lostTimer = 0f;
+        _path.Clear();
         SetLight(true);
-        Sfx.Alert();
     }
 
-    void ChaseStep(bool sees)
+    void ChaseStep(bool sees, bool hears)
     {
-        if (sees) { _lastSeen = _player.transform.position; _lostTimer = 0f; }
-        else _lostTimer += Time.deltaTime;
+        Vector3 playerPos = _player.transform.position;
 
-        MoveToward(_lastSeen, ChaseSpeed);
+        if (sees)
+        {
+            // Οπτική επαφή: κατευθείαν πάνω σου
+            _lastSeen = playerPos;
+            _lostTimer = 0f;
+            _path.Clear();
+            MoveToward(_lastSeen, ChaseSpeed);
+        }
+        else
+        {
+            // Σε ακούει ή πάει στην τελευταία γνωστή θέση: ψάχνει δρόμο γύρω από τους τοίχους
+            if (hears) { _lastSeen = playerPos; _lostTimer = 0f; }
+            else _lostTimer += Time.deltaTime;
+            FollowPathTo(_lastSeen, ChaseSpeed);
+        }
 
         // Αφήνει "ψίχουλα" ώστε να γυρίσει από την ίδια διαδρομή (χωρίς να περάσει τοίχους)
         if (_trail.Count == 0 || (transform.position - _trail.Peek()).magnitude > 0.5f)
@@ -162,12 +210,35 @@ public class Guard : MonoBehaviour
 
         Vector3 d = _lastSeen - transform.position;
         d.y = 0f;
-        bool reached = d.magnitude < 0.3f;
-        if (_lostTimer >= LoseTrackTime || (reached && !sees))
+        bool reached = d.magnitude < 0.5f;
+        if (_lostTimer >= LoseTrackTime || (reached && !sees && !hears))
         {
             _state = State.Return;
             SetLight(false);
         }
+    }
+
+    void FollowPathTo(Vector3 target, float speed)
+    {
+        _repathTimer -= Time.deltaTime;
+        if (_path.Count == 0 || _repathTimer <= 0f)
+        {
+            _path = Pathfinder.FindPath(transform.position, target);
+            _pathIndex = _path.Count > 1 ? 1 : 0;
+            _repathTimer = 0.4f;
+        }
+
+        if (_path.Count == 0 || _pathIndex >= _path.Count)
+        {
+            MoveToward(target, speed);
+            return;
+        }
+
+        Vector3 node = _path[_pathIndex];
+        MoveToward(node, speed);
+        Vector3 d = node - transform.position;
+        d.y = 0f;
+        if (d.magnitude < 0.25f) _pathIndex++;
     }
 
     void ReturnStep()
