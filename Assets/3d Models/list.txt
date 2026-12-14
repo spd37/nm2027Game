@@ -1,0 +1,143 @@
+ Volume in drive D has no label.
+ Volume Serial Number is A2CE-ED68
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models
+
+14/12/2026  10:33 §£    <DIR>          .
+14/12/2026  10:33 §£    <DIR>          ..
+14/12/2026  10:26 §£    <DIR>          Animations
+01/12/2026  04:24 ££               172 Animations.meta
+14/12/2026  10:33 §£                 0 list.txt
+14/12/2026  10:26 §£    <DIR>          Models
+01/12/2026  04:24 ££               172 Models.meta
+               3 File(s)            344 bytes
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models\Animations
+
+14/12/2026  10:26 §£    <DIR>          .
+14/12/2026  10:26 §£    <DIR>          ..
+01/12/2026  04:24 ££           407.568 Falling.fbx
+01/12/2026  04:24 ££            29.261 Falling.fbx.meta
+01/12/2026  04:24 ££           480.896 Kick.fbx
+01/12/2026  04:24 ££            29.446 Kick.fbx.meta
+01/12/2026  04:24 ££            14.192 Mousey Anim.controller
+01/12/2026  04:24 ££               188 Mousey Anim.controller.meta
+01/12/2026  04:24 ££           354.864 Punching.fbx
+01/12/2026  04:24 ££            29.447 Punching.fbx.meta
+01/12/2026  04:24 ££           355.616 Walking.fbx
+01/12/2026  04:24 ££            29.260 Walking.fbx.meta
+              10 File(s)      1.730.738 bytes
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models\Models
+
+14/12/2026  10:26 §£    <DIR>          .
+14/12/2026  10:26 §£    <DIR>          ..
+14/12/2026  10:26 §£    <DIR>          Mousey
+01/12/2026  04:24 ££               172 Mousey.meta
+14/12/2026  10:26 §£    <DIR>          Remy
+01/12/2026  04:24 ££               172 Remy.meta
+               2 File(s)            344 bytes
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models\Models\Mousey
+
+14/12/2026  10:26 §£    <DIR>          .
+14/12/2026  10:26 §£    <DIR>          ..
+01/12/2026  04:24 ££               348 Arms.mask
+01/12/2026  04:24 ££               189 Arms.mask.meta
+01/12/2026  04:24 ££        31.172.480 Ch14_nonPBR@Idle.fbx
+01/12/2026  04:24 ££            30.160 Ch14_nonPBR@Idle.fbx.meta
+14/12/2026  10:26 §£    <DIR>          Materials
+01/12/2026  04:24 ££               172 Materials.meta
+               5 File(s)     31.203.349 bytes
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models\Models\Mousey\Materials
+
+14/12/2026  10:26 §£    <DIR>          .
+14/12/2026  10:26 §£    <DIR>          ..
+01/12/2026  04:24 ££        12.415.681 Ch14_1001_Diffuse.png
+01/12/2026  04:24 ££             2.652 Ch14_1001_Diffuse.png.meta
+01/12/2026  04:24 ££         1.602.386 Ch14_1001_Glossiness.png
+01/12/2026  04:24 ££             2.652 Ch14_1001_Glossiness.png.meta
+01/12/2026  04:24 ££        14.843.486 Ch14_1001_Normal.png
+01/12/2026  04:24 ££             2.652 Ch14_1001_Normal.png.meta
+01/12/2026  04:24 ££            58.789 Ch14_1001_Specular.png
+01/12/2026  04:24 ££             2.652 Ch14_1001_Specular.png.meta
+01/12/2026  04:24 ££             4.032 Ch14_Body.mat
+01/12/2026  04:24 ££               188 Ch14_Body.mat.meta
+              10 File(s)     28.935.170 bytes
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models\Models\Remy
+
+14/12/2026  10:26 §£    <DIR>          .
+14/12/2026  10:26 §£    <DIR>          ..
+14/12/2026  10:26 §£    <DIR>          Materials
+01/12/2026  04:24 ££               172 Materials.meta
+01/12/2026  04:24 ££        28.338.736 Remy.fbx
+01/12/2026  04:24 ££             8.229 Remy.fbx.meta
+               3 File(s)     28.347.137 bytes
+
+ Directory of D:\unity projects\nm2027Game\Assets\3d Models\Models\Remy\Materials
+
+14/12/2026  10:26 §£    <DIR>          .
+14/12/2026  10:26 §£    <DIR>          ..
+01/12/2026  04:24 ££             4.022 Bodymat.mat
+01/12/2026  04:24 ££               188 Bodymat.mat.meta
+01/12/2026  04:24 ££             4.024 Bottommat.mat
+01/12/2026  04:24 ££               188 Bottommat.mat.meta
+01/12/2026  04:24 ££             4.120 Eyelashmat.mat
+01/12/2026  04:24 ££               188 Eyelashmat.mat.meta
+01/12/2026  04:24 ££             4.117 Hairmat.mat
+01/12/2026  04:24 ££               188 Hairmat.mat.meta
+01/12/2026  04:24 ££         4.502.121 Remy_Body_Diffuse.png
+01/12/2026  04:24 ££             2.652 Remy_Body_Diffuse.png.meta
+01/12/2026  04:24 ££         2.786.109 Remy_Body_Gloss.png
+01/12/2026  04:24 ££             2.652 Remy_Body_Gloss.png.meta
+01/12/2026  04:24 ££         3.570.002 Remy_Body_Normal.png
+01/12/2026  04:24 ££             2.652 Remy_Body_Normal.png.meta
+01/12/2026  04:24 ££            54.744 Remy_Body_Opacity.png
+01/12/2026  04:24 ££             2.652 Remy_Body_Opacity.png.meta
+01/12/2026  04:24 ££         2.260.608 Remy_Body_Specular.png
+01/12/2026  04:24 ££             2.652 Remy_Body_Specular.png.meta
+01/12/2026  04:24 ££         1.336.582 Remy_Bottom_Diffuse.png
+01/12/2026  04:24 ££             2.652 Remy_Bottom_Diffuse.png.meta
+01/12/2026  04:24 ££           803.371 Remy_Bottom_Gloss.png
+01/12/2026  04:24 ££             2.652 Remy_Bottom_Gloss.png.meta
+01/12/2026  04:24 ££         1.978.091 Remy_Bottom_Normal.png
+01/12/2026  04:24 ££             2.652 Remy_Bottom_Normal.png.meta
+01/12/2026  04:24 ££           312.494 Remy_Bottom_Specular.png
+01/12/2026  04:24 ££             2.652 Remy_Bottom_Specular.png.meta
+01/12/2026  04:24 ££           674.487 Remy_Hair_Diffuse.png
+01/12/2026  04:24 ££             2.652 Remy_Hair_Diffuse.png.meta
+01/12/2026  04:24 ££            98.650 Remy_Hair_Gloss.png
+01/12/2026  04:24 ££             2.652 Remy_Hair_Gloss.png.meta
+01/12/2026  04:24 ££           186.982 Remy_Hair_Normal.png
+01/12/2026  04:24 ££             2.652 Remy_Hair_Normal.png.meta
+01/12/2026  04:24 ££           545.031 Remy_Hair_Opacity.png
+01/12/2026  04:24 ££             2.652 Remy_Hair_Opacity.png.meta
+01/12/2026  04:24 ££            98.209 Remy_Hair_Specular.png
+01/12/2026  04:24 ££             2.652 Remy_Hair_Specular.png.meta
+01/12/2026  04:24 ££         1.184.808 Remy_Shoes_Diffuse.png
+01/12/2026  04:24 ££             2.652 Remy_Shoes_Diffuse.png.meta
+01/12/2026  04:24 ££           639.253 Remy_Shoes_Gloss.png
+01/12/2026  04:24 ££             2.652 Remy_Shoes_Gloss.png.meta
+01/12/2026  04:24 ££         2.294.405 Remy_Shoes_Normal.png
+01/12/2026  04:24 ££             2.652 Remy_Shoes_Normal.png.meta
+01/12/2026  04:24 ££           353.868 Remy_Shoes_Specular.png
+01/12/2026  04:24 ££             2.652 Remy_Shoes_Specular.png.meta
+01/12/2026  04:24 ££           976.247 Remy_Top_Diffuse.png
+01/12/2026  04:24 ££             2.652 Remy_Top_Diffuse.png.meta
+01/12/2026  04:24 ££           489.180 Remy_Top_Gloss.png
+01/12/2026  04:24 ££             2.652 Remy_Top_Gloss.png.meta
+01/12/2026  04:24 ££         1.199.577 Remy_Top_Normal.png
+01/12/2026  04:24 ££             2.652 Remy_Top_Normal.png.meta
+01/12/2026  04:24 ££           162.644 Remy_Top_Specular.png
+01/12/2026  04:24 ££             2.652 Remy_Top_Specular.png.meta
+01/12/2026  04:24 ££             4.022 Shoesmat.mat
+01/12/2026  04:24 ££               188 Shoesmat.mat.meta
+01/12/2026  04:24 ££             4.020 Topmat.mat
+01/12/2026  04:24 ££               188 Topmat.mat.meta
+              56 File(s)     26.591.260 bytes
+
+     Total Files Listed:
+              89 File(s)    116.808.342 bytes
+              20 Dir(s)  207.611.645.952 bytes free

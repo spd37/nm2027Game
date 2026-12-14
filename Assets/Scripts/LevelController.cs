@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -12,6 +13,7 @@ public class LevelController : MonoBehaviour
     {
         public float Time;
         public float GuardSpeed;
+        public float ChaseSpeed;   // 0 = οι φρουροί δεν κυνηγάνε
         public (Vector3 center, Vector3 size)[] Walls;
         public Vector3[][] Guards;
     }
@@ -42,6 +44,22 @@ public class LevelController : MonoBehaviour
             Walls = new[] { W(-10, -6, 2, 12), W(0, 6, 2, 12), W(10, -6, 2, 12) },
             Guards = new[] { new[] { P(-5, -8), P(-5, 8) }, new[] { P(5, 8), P(5, -8) }, new[] { P(15, -8), P(15, 8) } }
         },
+        // Difficult 1-3 (οι φρουροί ΚΥΝΗΓΑΝΕ) – αντιστοιχούν στα Level1-3
+        new Def {
+            Time = 50f, GuardSpeed = 3f, ChaseSpeed = 5.5f,
+            Walls = new[] { W(-5, 6, 2, 12), W(5, -6, 2, 12) },
+            Guards = new[] { new[] { P(0, -8), P(0, 8) } }
+        },
+        new Def {
+            Time = 50f, GuardSpeed = 3.5f, ChaseSpeed = 6f,
+            Walls = new[] { W(-10, -6, 2, 12), W(0, 6, 2, 12), W(10, -6, 2, 12) },
+            Guards = new[] { new[] { P(-5, -8), P(-5, 8) }, new[] { P(5, 8), P(5, -8) } }
+        },
+        new Def {
+            Time = 45f, GuardSpeed = 4f, ChaseSpeed = 6.5f,
+            Walls = new[] { W(-10, -6, 2, 12), W(0, 6, 2, 12), W(10, -6, 2, 12) },
+            Guards = new[] { new[] { P(-5, -8), P(-5, 8) }, new[] { P(5, 8), P(5, -8) }, new[] { P(15, -8), P(15, 8) } }
+        },
     };
 
     static readonly Vector3 StartPos = new Vector3(-17f, 1.1f, 4f);
@@ -52,6 +70,7 @@ public class LevelController : MonoBehaviour
     bool _ended;
     SimplePlayer _player;
     Camera _cam;
+    readonly List<Guard> _guards = new List<Guard>();
 
     Text _timeText, _levelText, _scoreText, _banner;
     RectTransform _hpFill, _stFill;
@@ -63,8 +82,10 @@ public class LevelController : MonoBehaviour
         if (!int.TryParse(digits, out _level)) _level = 1;
         _level = Mathf.Clamp(_level, 1, GameManager.LevelCount);
         GameManager.Instance.CurrentLevel = _level;
+        Music.Play();
 
-        var def = Defs[_level - 1];
+        // Στο Difficult χρησιμοποιούνται οι ορισμοί 4-6 (με φρουρούς που κυνηγάνε)
+        var def = Defs[(GameManager.Instance.HardMode ? GameManager.LevelCount : 0) + _level - 1];
         _timeLeft = def.Time;
 
         BuildLevel(def);
@@ -103,6 +124,10 @@ public class LevelController : MonoBehaviour
         // Έξοδος (πράσινη πλάκα)
         Cube("Exit", null, ExitPos + new Vector3(0, 0.1f, 0), new Vector3(3, 0.2f, 3), new Color(0.2f, 0.9f, 0.3f), false);
 
+        // Μοντέλα (αν υπάρχει CharacterSet στο Resources), αλλιώς κάψουλα/κύβοι
+        var set = Resources.Load<CharacterSet>("CharacterSet");
+        bool models = set != null && set.WalkClip != null;
+
         // Παίκτης
         var p = new GameObject("Player");
         p.transform.position = StartPos;
@@ -110,10 +135,17 @@ public class LevelController : MonoBehaviour
         cc.height = 2f;
         cc.radius = 0.5f;
         _player = p.AddComponent<SimplePlayer>();
-        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        body.transform.SetParent(p.transform, false);
-        body.GetComponent<Renderer>().material.color = new Color(0.25f, 0.5f, 1f);
-        Destroy(body.GetComponent<Collider>());
+        if (models && set.PlayerModel != null)
+        {
+            _player.Visual = CharacterVisual.Attach(set.PlayerModel, p.transform, new Vector3(0f, -1f, 0f), set.WalkClip, set.IdleClip);
+        }
+        else
+        {
+            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.transform.SetParent(p.transform, false);
+            body.GetComponent<Renderer>().material.color = new Color(0.25f, 0.5f, 1f);
+            Destroy(body.GetComponent<Collider>());
+        }
 
         // Φρουροί
         int i = 0;
@@ -122,9 +154,17 @@ public class LevelController : MonoBehaviour
             var g = new GameObject("Guard " + (++i));
             g.transform.position = waypoints[0];
             var guard = g.AddComponent<Guard>();
-            guard.Init(waypoints, def.GuardSpeed, _player);
-            Cube("Body", g.transform, new Vector3(0, 1f, 0), new Vector3(1, 2, 1), new Color(0.85f, 0.2f, 0.2f), false);
-            Cube("Nose", g.transform, new Vector3(0, 1.5f, 0.55f), new Vector3(0.4f, 0.4f, 0.6f), Color.yellow, false);
+            guard.Init(waypoints, def.GuardSpeed, _player, def.ChaseSpeed);
+            _guards.Add(guard);
+            if (models && set.GuardModel != null)
+            {
+                guard.Visual = CharacterVisual.Attach(set.GuardModel, g.transform, Vector3.zero, set.WalkClip, set.IdleClip);
+            }
+            else
+            {
+                Cube("Body", g.transform, new Vector3(0, 1f, 0), new Vector3(1, 2, 1), new Color(0.85f, 0.2f, 0.2f), false);
+                Cube("Nose", g.transform, new Vector3(0, 1.5f, 0.55f), new Vector3(0.4f, 0.4f, 0.6f), Color.yellow, false);
+            }
         }
     }
 
@@ -165,7 +205,8 @@ public class LevelController : MonoBehaviour
     {
         if (_player == null) return;
 
-        _levelText.text = "Level " + _level + " / " + GameManager.LevelCount + "   " + GameManager.Instance.PlayerName;
+        _levelText.text = (GameManager.Instance.HardMode ? "DIFFICULT " : "") + "Level " + _level + " / " + GameManager.LevelCount
+                          + "   " + GameManager.Instance.PlayerName;
         _scoreText.text = "Score: " + GameManager.Instance.TotalScore;
         _timeText.text = "Time: " + Mathf.CeilToInt(Mathf.Max(0f, _timeLeft));
         _timeText.color = _timeLeft < 10f ? Color.red : Color.white;
@@ -179,8 +220,8 @@ public class LevelController : MonoBehaviour
         Vector3 flat = _player.transform.position - ExitPos;
         flat.y = 0f;
         if (flat.magnitude < 1.8f) { Win(); return; }
-        if (_player.Health <= 0f) { Lose("CAUGHT!"); return; }
-        if (_timeLeft <= 0f) { Lose("TIME'S UP!"); }
+        if (_player.Health <= 0f) { Lose("You ran out of health!"); return; }
+        if (_timeLeft <= 0f) { Lose("Time's up!"); }
     }
 
     void LateUpdate()
@@ -191,10 +232,19 @@ public class LevelController : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- end states
+    void FreezeAll()
+    {
+        _player.enabled = false;
+        if (_player.Visual != null) _player.Visual.SetMoving(false, 1f);
+        foreach (var g in _guards) g.Freeze();
+        Sfx.StopAll();   // σταματά τυχόν μπιπ που παίζει
+    }
+
     void Win()
     {
         _ended = true;
-        _player.enabled = false;
+        FreezeAll();
+        Sfx.Win();
         int levelScore = 100 + Mathf.RoundToInt(_timeLeft * 10f) + Mathf.RoundToInt(_player.Health);
         GameManager.Instance.TotalScore += levelScore;
 
@@ -209,21 +259,31 @@ public class LevelController : MonoBehaviour
         GameManager.Instance.NextLevel();
     }
 
-    void Lose(string title)
+    void Lose(string reason)
     {
         _ended = true;
-        _player.enabled = false;
-        ShowEnd(title);
+        FreezeAll();
+        Music.Stop();
+        Sfx.Lose();
+        ShowEnd("GAME OVER", reason);
     }
 
-    void ShowEnd(string title)
+    void ShowEnd(string title, string subtitle = null)
     {
         var gm = GameManager.Instance;
-        HighscoreManager.Add(gm.PlayerName, gm.TotalScore);
+        HighscoreManager.Add(gm.PlayerName + (gm.HardMode ? " [HARD]" : ""), gm.TotalScore);
 
         var panel = UIFactory.MakePanel(_hud, new Color(0f, 0f, 0f, 0.85f));
-        UIFactory.MakeCenterLabel(panel, title, 110, new Vector2(0, 170));
-        UIFactory.MakeCenterLabel(panel, gm.PlayerName + "  -  Score: " + gm.TotalScore, 60, new Vector2(0, 30));
-        UIFactory.MakeButton(panel, "Main Menu", new Vector2(0, -130), () => SceneManager.LoadScene("MainMenu"));
+        UIFactory.MakeCenterLabel(panel, title, 120, new Vector2(0, 220));
+        if (!string.IsNullOrEmpty(subtitle))
+            UIFactory.MakeCenterLabel(panel, subtitle, 50, new Vector2(0, 110));
+        UIFactory.MakeCenterLabel(panel, gm.PlayerName + "  -  Score: " + gm.TotalScore, 60, new Vector2(0, 20));
+        // Ξεκινάς πάντα από την αρχή (Level 1, σκορ 0)
+        UIFactory.MakeButton(panel, "Play Again", new Vector2(0, -110), () =>
+        {
+            if (gm.HardMode) gm.StartHardMode(gm.PlayerName);
+            else gm.StartNewRun(gm.PlayerName);
+        });
+        UIFactory.MakeButton(panel, "Main Menu", new Vector2(0, -210), () => SceneManager.LoadScene("MainMenu"));
     }
 }

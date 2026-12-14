@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ae3bbdf1200e94409880e8cae85b8d9, type: 3}
+  m_Name: CharacterSet
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterSet
+  PlayerModel: {fileID: 919132149155446097, guid: 689b5a22b35f04c4dbd33be02a7c9246, type: 3}
+  GuardModel: {fileID: 919132149155446097, guid: 44c5f7be075c7e4429f5d63c3d1cf3ef, type: 3}
+  WalkClip: {fileID: -203655887218126122, guid: 8018e8ac59dd22e4ea6da940eabf0aca, type: 3}
+  IdleClip: {fileID: -203655887218126122, guid: 44c5f7be075c7e4429f5d63c3d1cf3ef, type: 3}

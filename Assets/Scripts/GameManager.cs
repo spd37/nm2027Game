@@ -25,13 +25,24 @@ public class GameManager : MonoBehaviour
     public string PlayerName = "Player";
     public int TotalScore;
     public int CurrentLevel = 1;
+    public bool HardMode;   // true = ειδικό επίπεδο "Difficult" όπου ο φρουρός κυνηγάει
 
     public void StartNewRun(string playerName)
     {
         PlayerName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
         TotalScore = 0;
         CurrentLevel = 1;
+        HardMode = false;
         SceneManager.LoadScene("Level1");
+    }
+
+    public void StartHardMode(string playerName)
+    {
+        PlayerName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
+        TotalScore = 0;
+        CurrentLevel = 1;
+        HardMode = true;
+        SceneManager.LoadScene("Level1");   // ξεκινά από το Level1 – τα επόμενα επίπεδα φορτώνονται κανονικά (Level2, Level3)
     }
 
     public void NextLevel()

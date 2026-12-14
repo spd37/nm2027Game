@@ -12,6 +12,7 @@ public class MainMenu : MonoBehaviour
     void Start()
     {
         GameSettings.Apply();
+        Music.Play();
         var canvas = UIFactory.CreateCanvas("MainMenuCanvas");
         var bg = new Color(0.08f, 0.1f, 0.14f);
 
@@ -21,9 +22,10 @@ public class MainMenu : MonoBehaviour
         _nameInput = UIFactory.MakeInput(_main, "Enter your name", new Vector2(0, 170));
         _nameInput.text = GameManager.Instance.PlayerName == "Player" ? "" : GameManager.Instance.PlayerName;
         UIFactory.MakeButton(_main, "Start Game", new Vector2(0, 50), StartGame);
-        UIFactory.MakeButton(_main, "Highscores", new Vector2(0, -50), () => { RefreshScores(); Show(_scores); });
-        UIFactory.MakeButton(_main, "Settings", new Vector2(0, -150), () => Show(_settings));
-        UIFactory.MakeButton(_main, "Quit", new Vector2(0, -250), Application.Quit);
+        UIFactory.MakeButton(_main, "Difficult", new Vector2(0, -50), () => GameManager.Instance.StartHardMode(_nameInput.text));
+        UIFactory.MakeButton(_main, "Highscores", new Vector2(0, -150), () => { RefreshScores(); Show(_scores); });
+        UIFactory.MakeButton(_main, "Settings", new Vector2(0, -250), () => Show(_settings));
+        UIFactory.MakeButton(_main, "Quit", new Vector2(0, -350), Application.Quit);
 
         // ---------- Highscores ----------
         _scores = UIFactory.MakePanel(canvas.transform, bg);

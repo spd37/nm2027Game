@@ -13,6 +13,8 @@ public class SimplePlayer : MonoBehaviour
     public float Health { get; private set; }
     public float Stamina { get; private set; }
     public bool IsRunning { get; private set; }
+    public bool IsMoving { get; private set; }
+    public CharacterVisual Visual;   // προαιρετικό μοντέλο με animation
 
     CharacterController _cc;
     float _vy;
@@ -37,6 +39,7 @@ public class SimplePlayer : MonoBehaviour
 
         Vector3 dir = new Vector3(x, 0f, z).normalized;
         bool moving = dir.sqrMagnitude > 0.01f;
+        IsMoving = moving;
 
         IsRunning = moving && kb.leftShiftKey.isPressed && Stamina > 0f;
         if (IsRunning) Stamina = Mathf.Max(0f, Stamina - 35f * Time.deltaTime);
@@ -47,6 +50,8 @@ public class SimplePlayer : MonoBehaviour
         Vector3 move = dir * (IsRunning ? RunSpeed : WalkSpeed);
         move.y = _vy;
         _cc.Move(move * Time.deltaTime);
+
+        if (Visual != null) Visual.SetMoving(moving, IsRunning ? 4f : 2.5f);
 
         if (moving)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 15f * Time.deltaTime);

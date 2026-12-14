@@ -95,6 +95,7 @@ public static class UIFactory
         img.color = new Color(0.2f, 0.28f, 0.42f);
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
+        b.onClick.AddListener(Sfx.Click);
         b.onClick.AddListener(onClick);
         Place(rt, Center, pos, new Vector2(420, 80));
         MakeLabel(rt, text, 36, Center, Vector2.zero, TextAnchor.MiddleCenter, 400);
@@ -164,19 +165,34 @@ public static class UIFactory
         return slider;
     }
 
-    /// Μπάρα (health/stamina). Επιστρέφει το "γέμισμα" – το αλλάζουμε με SetBar.
+    /// Μπάρα (health/stamina) φτιαγμένη με πραγματικό Unity Slider (μόνο για ένδειξη, δεν πιάνεται με το ποντίκι).
+    /// Επιστρέφει το "γέμισμα" – το αλλάζουμε με SetBar.
     public static RectTransform MakeBar(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color color)
     {
-        var bg = NewRect("Bar", parent);
+        var bg = NewRect("Bar Slider", parent);
         bg.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.6f);
         Place(bg, anchor, pos, size);
-        var fill = NewRect("Fill", bg);
+
+        var fillArea = NewRect("Fill Area", bg);
+        var fill = NewRect("Fill", fillArea);
         fill.gameObject.AddComponent<Image>().color = color;
+
+        var slider = bg.gameObject.AddComponent<Slider>();
+        slider.fillRect = fill;
+        slider.handleRect = null;
+        slider.targetGraphic = null;
+        slider.transition = Selectable.Transition.None;
+        slider.direction = Slider.Direction.LeftToRight;
+        slider.minValue = 0f;
+        slider.maxValue = 1f;
+        slider.interactable = false;
+        slider.value = 1f;
         return fill;
     }
 
     public static void SetBar(RectTransform fill, float value01)
     {
-        fill.anchorMax = new Vector2(Mathf.Clamp01(value01), 1f);
+        var slider = fill.GetComponentInParent<Slider>();
+        if (slider != null) slider.value = Mathf.Clamp01(value01);
     }
 }
