@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -75,10 +76,18 @@ public class LevelController : MonoBehaviour
     Text _timeText, _levelText, _scoreText, _banner;
     RectTransform _hpFill, _stFill;
     Image[] _vu;   // VU meter θορύβου (μόνο στο Difficult)
+    RectTransform _pausePanel;
+    bool _paused;
+    Material _baseMat;
+    string _shaderName = "?";
+    int _colliderCount;
+    Text _debugText;
+    readonly Dictionary<Color, Material> _mats = new Dictionary<Color, Material>();
     Transform _hud;
 
     void Start()
     {
+        Time.timeScale = 1f;
         var digits = SceneManager.GetActiveScene().name.Replace("Level", "");
         if (!int.TryParse(digits, out _level)) _level = 1;
         _level = Mathf.Clamp(_level, 1, GameManager.LevelCount);
@@ -91,11 +100,17 @@ public class LevelController : MonoBehaviour
 
         BuildLevel(def);
         BuildHud();
+        Physics.SyncTransforms();   // τα colliders των τοίχων να είναι έτοιμα από το πρώτο frame
     }
 
     // ---------------------------------------------------------------- build
     void BuildLevel(Def def)
     {
+        // Φωτισμός ορισμένος από κώδικα: στο build δεν υπάρχει "αυτόματος" ambient φωτισμός του editor,
+        // οπότε οι τοίχοι έβγαιναν μαύροι/αόρατοι.
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.6f, 0.6f, 0.66f);
+
         if (FindAnyObjectByType<Light>() == null)
         {
             var sun = new GameObject("Sun").AddComponent<Light>();
@@ -110,17 +125,19 @@ public class LevelController : MonoBehaviour
             camGo.tag = "MainCamera";
             _cam = camGo.GetComponent<Camera>();
         }
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.05f, 0.06f, 0.09f);
 
         // Δάπεδο + εξωτερικοί τοίχοι
-        Cube("Floor", null, new Vector3(0, -0.5f, 0), new Vector3(40, 1, 24), new Color(0.25f, 0.27f, 0.3f), true);
-        var wallColor = new Color(0.35f, 0.35f, 0.4f);
+        Cube("Floor", null, new Vector3(0, -0.5f, 0), new Vector3(40, 1, 24), new Color(0.32f, 0.35f, 0.4f), true);
+        var wallColor = new Color(0.5f, 0.5f, 0.6f);
         Cube("Border", null, new Vector3(0, 1.5f, 12.5f), new Vector3(41, 3, 1), wallColor, true);
         Cube("Border", null, new Vector3(0, 1.5f, -12.5f), new Vector3(41, 3, 1), wallColor, true);
         Cube("Border", null, new Vector3(20.5f, 1.5f, 0), new Vector3(1, 3, 25), wallColor, true);
         Cube("Border", null, new Vector3(-20.5f, 1.5f, 0), new Vector3(1, 3, 25), wallColor, true);
 
         foreach (var w in def.Walls)
-            Cube("Wall", null, w.center, w.size, new Color(0.55f, 0.38f, 0.3f), true);
+            Cube("Wall", null, w.center, w.size, new Color(0.78f, 0.5f, 0.36f), true);
         Pathfinder.Build(def.Walls, 0.6f);   // για τους φρουρούς που κυνηγάνε
 
         // Έξοδος (πράσινη πλάκα)
@@ -145,7 +162,7 @@ public class LevelController : MonoBehaviour
         {
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.transform.SetParent(p.transform, false);
-            body.GetComponent<Renderer>().material.color = new Color(0.25f, 0.5f, 1f);
+            Paint(body, new Color(0.25f, 0.5f, 1f));
             Destroy(body.GetComponent<Collider>());
         }
 
@@ -177,9 +194,62 @@ public class LevelController : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.transform.localPosition = pos;
         go.transform.localScale = scale;
-        go.GetComponent<Renderer>().material.color = color;
+        Paint(go, color);
         if (!collider) Destroy(go.GetComponent<Collider>());
+        else _colliderCount++;
         return go;
+    }
+
+    /// Χρωματίζει ένα αντικείμενο. Στο build το προεπιλεγμένο υλικό των primitives βγαίνει ροζ (magenta),
+    /// γι' αυτό χρησιμοποιούμε shader που ξέρουμε ότι υπάρχει στο build.
+    void Paint(GameObject go, Color color)
+    {
+        var rend = go.GetComponent<Renderer>();
+        if (_baseMat == null)
+        {
+            _baseMat = FindBaseMaterial();
+            _shaderName = _baseMat != null ? _baseMat.shader.name : "NONE (default)";
+            Debug.Log("Arena shader: " + _shaderName);
+        }
+        if (_baseMat == null)
+        {
+            rend.material.color = color;   // τελευταία λύση
+            return;
+        }
+
+        Material mat;
+        if (!_mats.TryGetValue(color, out mat))
+        {
+            mat = new Material(_baseMat);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            _mats[color] = mat;
+        }
+        rend.sharedMaterial = mat;
+    }
+
+    Material FindBaseMaterial()
+    {
+        // 1) Υλικό που έφτιαξες εσύ: Assets/Resources/ArenaMaterial (προαιρετικό)
+        var custom = Resources.Load<Material>("ArenaMaterial");
+        if (custom != null) return custom;
+
+        // 2) Δανειζόμαστε το shader από τα μοντέλα των χαρακτήρων (αυτό σίγουρα υπάρχει στο build)
+        var set = Resources.Load<CharacterSet>("CharacterSet");
+        if (set != null && set.PlayerModel != null)
+        {
+            foreach (var r in set.PlayerModel.GetComponentsInChildren<Renderer>(true))
+            {
+                var m = r.sharedMaterial;
+                if (m != null && m.shader != null && m.shader.isSupported)
+                    return new Material(m.shader);
+            }
+        }
+
+        // 3) Shader του URP, αν έχει συμπεριληφθεί στο build
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit != null) return new Material(lit);
+        return null;
     }
 
     void BuildHud()
@@ -201,6 +271,19 @@ public class LevelController : MonoBehaviour
 
         _banner = UIFactory.MakeCenterLabel(_hud, "", 80, Vector2.zero);
 
+        // Προσωρινό debug κείμενο κάτω δεξιά (δείχνει shader και αριθμό colliders)
+        _debugText = UIFactory.MakeLabel(_hud, "", 22, new Vector2(1f, 0f), new Vector2(-20, 20), TextAnchor.LowerRight, 1100);
+        _debugText.color = new Color(1f, 1f, 1f, 0.6f);
+
+        // Μενού παύσης (ESC)
+        _pausePanel = UIFactory.MakePanel(_hud, new Color(0f, 0f, 0f, 0.8f));
+        UIFactory.MakeCenterLabel(_pausePanel, "PAUSED", 100, new Vector2(0, 220));
+        UIFactory.MakeCenterLabel(_pausePanel, "Quit to Main Menu?", 60, new Vector2(0, 100));
+        UIFactory.MakeButton(_pausePanel, "Yes - Main Menu", new Vector2(0, -20), QuitToMenu);
+        UIFactory.MakeButton(_pausePanel, "No - Resume", new Vector2(0, -120), TogglePause);
+        UIFactory.MakeCenterLabel(_pausePanel, "Press ESC again to resume", 32, new Vector2(0, -230));
+        _pausePanel.gameObject.SetActive(false);
+
         // VU meter θορύβου: φαίνεται μόνο στο Difficult, όπου οι φρουροί ακούνε
         if (GameManager.Instance.HardMode)
         {
@@ -215,6 +298,9 @@ public class LevelController : MonoBehaviour
     {
         if (_player == null) return;
 
+        if (!_ended && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            TogglePause();
+
         _levelText.text = (GameManager.Instance.HardMode ? "DIFFICULT " : "") + "Level " + _level + " / " + GameManager.LevelCount
                           + "   " + GameManager.Instance.PlayerName;
         _scoreText.text = "Score: " + GameManager.Instance.TotalScore;
@@ -223,6 +309,9 @@ public class LevelController : MonoBehaviour
         UIFactory.SetBar(_hpFill, _player.Health / _player.MaxHealth);
         UIFactory.SetBar(_stFill, _player.Stamina / _player.MaxStamina);
         if (_vu != null) UpdateVu();
+        if (_debugText != null)
+            _debugText.text = "shader: " + _shaderName + "   colliders: " + _colliderCount
+                            + "   pos: " + _player.transform.position.x.ToString("0.0") + ", " + _player.transform.position.z.ToString("0.0");
 
         if (_ended) return;
 
@@ -233,6 +322,24 @@ public class LevelController : MonoBehaviour
         if (flat.magnitude < 1.8f) { Win(); return; }
         if (_player.Health <= 0f) { Lose("You ran out of health!"); return; }
         if (_timeLeft <= 0f) { Lose("Time's up!"); }
+    }
+
+    void TogglePause()
+    {
+        _paused = !_paused;
+        _pausePanel.gameObject.SetActive(_paused);
+        Time.timeScale = _paused ? 0f : 1f;
+    }
+
+    void QuitToMenu()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene("MainMenu");
+    }
+
+    void OnDestroy()
+    {
+        Time.timeScale = 1f;
     }
 
     void UpdateVu()

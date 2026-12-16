@@ -102,6 +102,17 @@ public static class UIFactory
         return b;
     }
 
+    /// Λευκό κουτί με κείμενο μέσα (το γέμισμα το κάνουμε εμείς από κώδικα).
+    public static Text MakeTextBox(Transform parent, Vector2 pos, Vector2 size)
+    {
+        var rt = NewRect("TextBox", parent);
+        rt.gameObject.AddComponent<Image>().color = Color.white;
+        Place(rt, Center, pos, size);
+        var t = MakeInputText(rt, "Text", Color.black, FontStyle.Normal, "");
+        t.raycastTarget = false;
+        return t;
+    }
+
     public static InputField MakeInput(Transform parent, string placeholder, Vector2 pos)
     {
         var rt = NewRect("Input", parent);
